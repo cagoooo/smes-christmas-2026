@@ -1,0 +1,159 @@
+import photos from './photos.json'
+import { DAYS, BEST, CHAPTERS, SONGS, GRADES, SHORTS, sec, clock } from './data.js'
+import { createTree } from './tree.js'
+import { snowTitle } from './snow.js'
+import { wake, bell, music, musicOn } from './sound.js'
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const [k, v] of Object.entries(props.data || {})) e.dataset[k] = v; e.append(...kids.filter(k => k != null)); return e }
+const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
+const watch = (yt, s) => `https://www.youtube.com/watch?v=${yt}${s ? `&t=${s}s` : ''}`
+const out = a => Object.assign(a, { target: '_blank', rel: 'noopener' })
+
+// ---------- 音樂盒 ----------
+const musicBtn = $('#music')
+function setMusic(on) { try { music(on) } catch { return } musicBtn.setAttribute('aria-pressed', on); musicBtn.lastElementChild.textContent = on ? '關音樂' : '放音樂' }
+musicBtn.addEventListener('click', () => setMusic(!musicOn()))
+document.addEventListener('visibilitychange', () => { if (document.hidden && musicOn()) setMusic(false) })
+
+// ---------- 聖誕樹與積雪標題 ----------
+let tree = null, title = null
+const climb = $('#climb'), steps = $$('.step'), stage = $('.stage'), canvas = $('#tree')
+function progress() {
+  const y = -climb.getBoundingClientRect().top; let top = 0
+  for (let i = 0; i < steps.length; i++) { const h = steps[i].offsetHeight; if (y < top + h) return Math.max(0, i + (y - top) / h); top += h }
+  return steps.length
+}
+try { tree = createTree(canvas, photos, { reduced, onPick: id => openViewer(id, photos) }) } catch (e) { console.warn('這台裝置不能顯示 3D 聖誕樹', e); stage.classList.add('flat'); canvas.hidden = true }
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.classList.add('flat') }); canvas.addEventListener('webglcontextrestored', () => stage.classList.remove('flat'))
+const onScroll = () => {
+  const p = progress(); if (tree) tree.progress = p
+  stage.style.setProperty('--shade', Math.max(0, 1 - Math.max(0, p - 2.7) / 1.1).toFixed(3))
+  const door = $('#door').getBoundingClientRect(); $('#top').classList.toggle('night', climb.getBoundingClientRect().bottom > 90 || door.top < 60)
+}
+addEventListener('scroll', onScroll, { passive: true }); onScroll()
+new IntersectionObserver(([e]) => { e.isIntersecting ? tree?.start() : tree?.stop() }, { rootMargin: '60px' }).observe(stage)
+
+const h1 = $('#title')
+Promise.race([document.fonts.load('900 100px "Chiron GoRound TC"', '三天一個聖誕'), new Promise(r => setTimeout(r, 3500))]).then(() => {
+  title = snowTitle(h1, { reduced }); new IntersectionObserver(([e]) => { e.isIntersecting ? title.start() : title.stop() }).observe(h1); window.__site.title = title
+})
+let wide = innerWidth, wait
+addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => { tree?.resize(); if (innerWidth !== wide) { wide = innerWidth; title?.rebuild() } onScroll() }, 120) })
+
+// ---------- YouTube：點了才載入 ----------
+let api
+const loadAPI = () => api ||= new Promise((ok, no) => { if (window.YT?.Player) return ok(window.YT); window.onYouTubeIframeAPIReady = () => ok(window.YT); const s = el('script', { src: 'https://www.youtube.com/iframe_api' }); s.onerror = no; document.head.append(s) })
+const players = new Set()
+const quiet = me => { if (musicOn()) setMusic(false); for (const p of players) if (p !== me) { p.pauseVideo ? p.pauseVideo() : p.contentWindow?.postMessage('{"event":"command","func":"pauseVideo","args":[]}', '*') } }
+function embed(box, yt, name) {
+  const f = el('iframe', { title: name, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullscreen: true, referrerPolicy: 'strict-origin-when-cross-origin', src: `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0&playsinline=1&enablejsapi=1` })
+  quiet(f); players.add(f); box.replaceChildren(f); f.focus()
+}
+// 大精華：燈串跟著播放進度一顆一顆亮
+const wire = $('#wire'), bestBox = $('#bestScreen'); let best = null, bestReady = null
+CHAPTERS.forEach(([t, name, d, who]) => wire.append(el('li', {}, el('button', { type: 'button', className: `d${d}`, data: { seek: t } }, el('i', { className: 'bulb' }), el('span', {}, el('strong', { textContent: name }), el('small', { textContent: d ? `${DAYS[d].name}，${who}` : who })), el('time', { textContent: clock(t) })))))
+const lamps = $$('#wire button')
+function glow() { if (!best?.getCurrentTime) return; const t = best.getCurrentTime() + .3; let now = 0; CHAPTERS.forEach(([s], i) => { if (t >= s) now = i; lamps[i].classList.toggle('lit', t >= s) }); lamps.forEach((b, i) => { b.classList.toggle('now', i === now); i === now ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current') }) }
+async function playBest(t) {
+  $('#best').scrollIntoView({ block: 'start' })
+  if (best) { quiet(best); if ([-1, 5].includes(best.getPlayerState())) best.loadVideoById({ videoId: BEST.yt, startSeconds: t }); else { best.seekTo(t, true); best.playVideo() } return }
+  if (bestReady) return
+  bestReady = true; const slot = el('div'); bestBox.replaceChildren(slot); if (musicOn()) setMusic(false)
+  try {
+    const YT = await loadAPI()
+    const p = new YT.Player(slot, { host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%', videoId: BEST.yt, playerVars: { autoplay: 1, rel: 0, playsinline: 1, start: t }, events: { onReady: () => { best = p; players.add(p); wire.classList.add('on'); setInterval(glow, 500) }, onStateChange: e => { if (e.data === 1) quiet(p) } } })
+    p.getIframe?.()?.setAttribute('title', BEST.title)
+  } catch { bestReady = null; bestBox.replaceChildren(out(el('a', { className: 'poster', href: watch(BEST.yt, t) }, el('img', { src: './img/cover-best.webp', alt: '到 YouTube 看三天大精華' })))) }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-seek]'); if (b) playBest(+b.dataset.seek); const y = e.target.closest('.poster[data-yt]'); if (y) embed(y.parentElement, y.dataset.yt, y.getAttribute('aria-label')) })
+
+// ---------- 三天同步舞：整支先下載好再播，才不會一頓一頓 ----------
+{ const box = $('#reel'), v = box.querySelector('video'), btn = $('#reelBtn'), kind = innerWidth <= 760 ? 'tall' : 'wide', save = navigator.connection?.saveData; let want = !reduced && !save, seen = false, loaded = null
+  v.poster = `./img/dance-${kind}.webp`
+  const load = () => loaded ||= fetch(`./img/dance-${kind}.mp4`).then(r => { if (!r.ok) throw 0; return r.blob() }).then(b => { v.src = URL.createObjectURL(b) }).catch(() => { v.src = `./img/dance-${kind}.mp4` })
+  const sync = async () => { if (want && seen) { await load(); if (want && seen) v.play().catch(() => { want = false; label() }) } else v.pause() }
+  const label = () => { btn.textContent = want ? '暫停' : '播放' }
+  btn.addEventListener('click', () => { want = !want; seen = true; label(); sync() }); label()
+  new IntersectionObserver(([e]) => { seen = e.intersectionRatio > .3; sync() }, { threshold: [0, .31] }).observe(box)
+  if (want) addEventListener('load', () => new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); load() } }, { rootMargin: '200% 0px' }).observe($('#dance'))) }
+
+// ---------- 點歌單 ----------
+{ const table = $('#table'), picked = $('#picked'), box = $('#baubles')
+  const head = el('tr', {}, el('th', { className: 'corner', scope: 'col', textContent: '14 首歌和舞' }))
+  for (const d of [1, 2, 3]) { const D = DAYS[d]; head.append(el('th', { scope: 'col', className: `d${d}`, data: { c: d } }, out(el('a', { href: watch(D.yt) }, el('img', { src: `./img/cover-d${d}.webp`, alt: '', width: 900, height: 506, loading: 'lazy' }), el('b', { textContent: D.name }), el('span', { textContent: `${D.date}，${D.who}` }), el('em', { textContent: `${D.len}完整版` }))))) }
+  const body = el('tbody')
+  for (const [name, who, ...ts] of SONGS) body.append(el('tr', {}, el('th', { scope: 'row' }, name, el('small', { textContent: who })), ...ts.map((t, i) => el('td', { className: `d${i + 1}`, data: { c: i + 1 } }, t ? (a => (a.setAttribute('aria-label', `${DAYS[i + 1].name}的${name}，從 ${t} 開始播`), a))(out(el('a', { className: 't', href: watch(DAYS[i + 1].yt, sec(t)), textContent: t }))) : el('span', { className: 'none', textContent: '這天沒有' })))))
+  table.append(el('thead', {}, head), body)
+  const say = '還沒選年級，下面三天的時間都可以點'
+  picked.textContent = say
+  GRADES.forEach(([g, d]) => box.append(el('button', { type: 'button', className: `bauble d${d}`, textContent: g.replace('年級', ''), ariaPressed: 'false', ariaLabel: g, data: { d, g } })))
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.bauble'); if (!b) return
+    const again = b.getAttribute('aria-pressed') === 'true'; $$('.bauble').forEach(x => x.setAttribute('aria-pressed', String(x === b && !again)))
+    if (again) { delete table.dataset.day; picked.textContent = say; return }
+    b.classList.remove('go-swing'); void b.offsetWidth; b.classList.add('go-swing')
+    const d = +b.dataset.d; table.dataset.day = d; picked.textContent = `${b.dataset.g}在${DAYS[d].name}，${DAYS[d].date}`
+  }) }
+
+// ---------- 直式短片 ----------
+for (const s of SHORTS) $('#phones').append(el('article', { className: `phone d${s.d}` }, el('div', { className: 'screen' }, (b => (b.setAttribute('aria-label', `播放短片：${s.title}`), b))(el('button', { type: 'button', className: 'poster', data: { yt: s.yt } }, el('img', { src: `./img/${s.img}.webp`, alt: '', width: 640, height: 1138, loading: 'lazy' }), el('i', { className: 'play' })))), el('h3', { textContent: s.title }), el('p', { textContent: `${s.d ? DAYS[s.d].name : '三天綜合'}，${s.len}` })))
+
+// ---------- 照片牆 ----------
+const mosaic = $('#mosaic'), filters = $('#filters'); let shown = photos
+$('#photoCount').textContent = photos.length
+const caption = p => p.s === '開演前' ? `${DAYS[p.d].name}，開演前` : `${DAYS[p.d].name}，〈${p.s}〉`
+photos.forEach(p => { const b = el('button', { type: 'button', data: { id: p.id, d: p.d } }, el('img', { src: `./photo/s/${p.id}.webp`, alt: `${caption(p)}，${p.c}`, width: p.w, height: p.h, loading: 'lazy', decoding: 'async' }), el('span', { textContent: p.c })); b.style.setProperty('--r', (p.w / p.h).toFixed(3)); mosaic.append(b) })
+;[[0, '全部'], [1, '第一天'], [2, '第二天'], [3, '第三天']].forEach(([d, n]) => filters.append(el('button', { type: 'button', className: d ? `d${d}` : '', ariaPressed: String(!d), textContent: `${n} ${d ? photos.filter(p => p.d === d).length : photos.length}`, data: { d } })))
+filters.append(el('button', { type: 'button', className: 'show', textContent: '自動播放', data: { show: 1 } }))
+filters.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; if (b.dataset.show) { openViewer(shown[0].id, shown); auto(true); return }
+  const d = +b.dataset.d; shown = d ? photos.filter(p => p.d === d) : photos; [...filters.querySelectorAll('[data-d]')].forEach(x => x.setAttribute('aria-pressed', String(x === b))); for (const x of mosaic.children) x.hidden = !!d && +x.dataset.d !== d
+})
+mosaic.addEventListener('click', e => { const b = e.target.closest('button'); if (b) openViewer(b.dataset.id, shown) })
+
+const viewer = $('#viewer'), vImg = $('#vImg'); let list = photos, at = 0, timer = 0
+function show(i) {
+  at = (i + list.length) % list.length; const p = list[at], src = `./photo/l/${p.id}.webp`, im = new Image(); vImg.classList.add('wait')
+  im.onload = im.onerror = () => { if (list[at] === p) { vImg.src = src; vImg.alt = `${caption(p)}，${p.c}`; vImg.classList.remove('wait') } }; im.src = src
+  $('#vText').textContent = p.c; $('#vMeta').textContent = `${caption(p)}，第 ${at + 1} 張，共 ${list.length} 張`
+  const a = $('#vLink'); a.hidden = p.t == null; if (p.t != null) { a.href = watch(DAYS[p.d].yt, p.t); a.textContent = `看這一刻的影片 ${clock(p.t)}` }
+  new Image().src = `./photo/l/${list[(at + 1) % list.length].id}.webp`
+}
+function openViewer(id, from) { list = from; show(Math.max(0, from.findIndex(p => p.id === id))); if (!viewer.open) { viewer.showModal(); tree?.stop() } }
+function auto(on) { clearInterval(timer); timer = on ? setInterval(() => show(at + 1), 5000) : 0; const b = $('#vAuto'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '停止播放' : '自動播放' }
+const step = n => { show(at + n); if (timer) auto(true) }
+$('#vPrev').onclick = () => step(-1); $('#vNext').onclick = () => step(1); $('#vClose').onclick = () => viewer.close(); $('#vAuto').onclick = () => auto(!timer); $('#vLink').addEventListener('click', () => auto(false))
+viewer.addEventListener('close', () => { auto(false); if (stage.getBoundingClientRect().bottom > 0) tree?.start() })
+viewer.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1) })
+{ let x0 = null, y0 = 0; vImg.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY }); vImg.addEventListener('dragstart', e => e.preventDefault()); vImg.style.touchAction = 'pan-y'; viewer.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(e.clientY - y0)) step(dx < 0 ? 1 : -1); x0 = null }) }
+
+// ---------- 第 24 扇門 ----------
+{ const door = $('#doorway'), leaf = $('#leaf'), bells = $('#bells'), cheer = $('#cheer'), names = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si', 'Do'], tones = [72, 74, 76, 77, 79, 81, 83, 84], colors = ['#c4202f', '#e0702a', '#e8b21f', '#3d9a4e', '#1b8a86', '#2549ad', '#6a3fa5', '#c4202f']
+  // 花圈
+  let w = '<svg viewBox="0 0 200 200">'; for (let i = 0; i < 190; i++) { const a = i * 2.39996, r = 78 + (i * 37 % 29) - 14, x = 100 + Math.cos(a) * r, y = 100 + Math.sin(a) * r; w += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="14" ry="5.5" transform="rotate(${(a * 57.3 + 60 + i * 23 % 50).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${['#0c3a2a', '#1f8a62', '#2ea876', '#15573f'][i % 4]}"/>` }
+  for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + .3; w += `<circle cx="${(100 + Math.cos(a) * 77).toFixed(1)}" cy="${(100 + Math.sin(a) * 77).toFixed(1)}" r="${i % 2 ? 6 : 4.5}" fill="${i % 3 ? '#e23442' : '#ffd15c'}"/>` }
+  w += '<path d="M100 180c-26-22-44-10-34 6 6 9 24 4 34-6Zm0 0c26-22 44-10 34 6-6 9-24 4-34-6Zm-3 2-14 26 13-5 5 12 4-33Zm6 0 14 26-13-5-5 12-4-33Z" fill="#c4202f"/><circle cx="100" cy="180" r="7" fill="#ee4b58"/></svg>'; door.querySelector('.wreath').innerHTML = w
+  names.forEach((n, i) => { const b = el('button', { type: 'button', className: 'bell', ariaLabel: `${n}${i === 7 ? '（高音）' : ''}`, data: { i } }); b.innerHTML = `<svg viewBox="0 0 80 92" aria-hidden="true"><path d="M36 4h8v12h-8z" fill="#7c3a18"/><circle cx="40" cy="80" r="8" fill="#7c3a18"/><path d="M40 12c17 0 23 14 24 34 .6 12 4 18 10 24 2 2 .5 6-2.5 6h-63C5.5 76 4 72 6 70c6-6 9.4-12 10-24C17 26 23 12 40 12Z" fill="${colors[i]}"/><path d="M26 24c-5 7-6 18-7 28" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".55"/></svg>${n}`; bells.append(b) })
+  const all = [...bells.children]
+  const tune = [2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 2, 1, 4, 2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 4, 4, 3, 1, 0]; let at = -1
+  const mark = () => all.forEach((b, i) => b.classList.toggle('next', at >= 0 && tune[at] === i))
+  function hit(i) {
+    if (musicOn()) setMusic(false); bell(tones[i]); const b = all[i]; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit')
+    if (at < 0) return; if (i !== tune[at]) { cheer.textContent = '敲發亮的那一顆'; return } at++; cheer.textContent = `還有 ${tune.length - at} 下`
+    if (at >= tune.length) { at = -1; cheer.textContent = '敲完了！平安夜快樂，聖誕快樂！'; $('#guide').textContent = '再敲一次';[0, 2, 4, 7, 4, 7].forEach((k, n) => setTimeout(() => { bell(tones[k], .4); all[k].classList.remove('hit'); void all[k].offsetWidth; all[k].classList.add('hit') }, 420 + n * 150)) } mark()
+  }
+  bells.addEventListener('pointerdown', e => { const b = e.target.closest('.bell'); if (b) { e.preventDefault(); hit(+b.dataset.i) } })
+  bells.addEventListener('keydown', e => { const b = e.target.closest('.bell'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hit(+b.dataset.i) } })
+  addEventListener('keydown', e => { if (door.classList.contains('open') && !viewer.open && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-8]$/.test(e.key) && door.getBoundingClientRect().top < innerHeight && door.getBoundingClientRect().bottom > 0) hit(+e.key - 1) })
+  $('#guide').onclick = () => { wake(); at = 0; mark(); cheer.textContent = '敲發亮的那一顆' }
+  const turn = open => { door.classList.toggle('open', open); leaf.setAttribute('aria-expanded', String(open)); at = -1; mark(); cheer.textContent = '' }
+  leaf.onclick = () => { wake();[7, 4, 7].forEach((k, n) => setTimeout(() => bell(tones[k], .35), n * 170)); turn(true); setTimeout(() => $('#guide').focus({ preventScroll: true }), 1300) }
+  $('#closeDoor').onclick = () => { turn(false); setTimeout(() => leaf.focus({ preventScroll: true }), 100) }
+}
+
+// ---------- 目錄 ----------
+{ const nav = $('#nav'), btn = $('#menu'), set = o => { nav.classList.toggle('show', o); btn.setAttribute('aria-expanded', String(o)) }; btn.onclick = () => set(!nav.classList.contains('show')); nav.addEventListener('click', e => { if (e.target.closest('a')) set(false) }); document.addEventListener('click', e => { if (!e.target.closest('.top')) set(false) }); addEventListener('keydown', e => { if (e.key === 'Escape') set(false) })
+  const links = [...nav.children], io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.setAttribute('aria-current', String(a.hash === `#${e.target.id}`))) }), { rootMargin: '-45% 0px -50% 0px' }); ['climb', 'dance', 'best', 'songs', 'shorts', 'photos', 'thanks', 'door'].forEach(id => io.observe(document.getElementById(id))) }
+
+window.__site = { tree, title }

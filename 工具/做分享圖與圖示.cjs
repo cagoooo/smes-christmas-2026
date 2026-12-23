@@ -1,0 +1,12 @@
+// 先開本機預覽，再執行：node 工具/做分享圖與圖示.cjs   輸出 og.png（之後轉 jpg）與各尺寸圖示
+const { chromium } = require('H:/Akai/node_modules/playwright'), fs = require('fs'), path = require('path'), site = path.resolve(__dirname, '../site')
+;(async () => { const b = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }); const p = await b.newPage({ viewport: { width: 1200, height: 630 } })
+  await p.goto('http://127.0.0.1:24120/', { waitUntil: 'load' }); await p.addStyleTag({ content: `.top,.hero .acts,.hero .lead,.skip{display:none!important}h1{font-size:150px!important}.hero-in{justify-content:flex-start!important;padding-top:132px!important;max-width:none!important}.ogb{position:fixed;left:48px;top:34px;display:flex;align-items:center;gap:16px;color:#fff;font:900 34px "Chiron GoRound TC";z-index:9}.ogb img{width:72px;height:72px}.ogl{position:fixed;left:50px;bottom:44px;color:#fff;font:700 27px/1.5 "Chiron GoRound TC";z-index:9;text-shadow:0 2px 12px #0b1636}.step{width:1104px!important}` })
+  await p.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<div class="ogb"><img src="./img/logo.webp" alt="">石門國小 2026 聖誕節成果</div><div class="ogl">影片、短片、83 張照片，還有找孩子的點歌單</div>') }); await p.waitForTimeout(3500)
+  await p.evaluate(() => { dispatchEvent(new Event('resize')); window.__site.title.rebuild(); window.__site.title.fill(); window.__site.title.stop(); window.__site.tree.resize(); window.__site.tree.still(0, +(new URLSearchParams(location.search).get('a') || -.35), 9) }); await p.waitForTimeout(300)
+  await p.evaluate(() => { window.__site.tree.still(0, -.35, 9) }); await p.screenshot({ path: path.join(site, 'og.png') })
+  // 不支援 3D 的裝置改看這張
+  await p.setViewportSize({ width: 1600, height: 900 }); await p.addStyleTag({ content: '.steps,.ogb,.ogl,.shade,.hills{display:none!important}' }); await p.waitForTimeout(400); await p.evaluate(() => { window.__site.tree.resize(); window.__site.tree.still(0, -.35, 9) }); await p.screenshot({ path: path.join(site, 'tree-still.png') })
+  const svg = fs.readFileSync(path.join(site, 'icon.svg'), 'utf8'); const q = await b.newPage()
+  for (const [n, s] of [['icon-512', 512], ['icon-192', 192], ['apple-touch-icon', 180], ['f48', 48]]) { await q.setViewportSize({ width: s, height: s }); await q.setContent(`<style>*{margin:0}svg{display:block;width:${s}px;height:${s}px}${n === 'apple-touch-icon' ? 'rect:first-of-type{rx:0}' : ''}</style>${svg}`); await q.screenshot({ path: path.join(site, n + '.png'), omitBackground: n !== 'apple-touch-icon' }) }
+  await b.close() })()
