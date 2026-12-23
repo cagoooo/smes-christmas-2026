@@ -136,7 +136,7 @@ viewer.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); i
   w += '<path d="M100 180c-26-22-44-10-34 6 6 9 24 4 34-6Zm0 0c26-22 44-10 34 6-6 9-24 4-34-6Zm-3 2-14 26 13-5 5 12 4-33Zm6 0 14 26-13-5-5 12-4-33Z" fill="#c4202f"/><circle cx="100" cy="180" r="7" fill="#ee4b58"/></svg>'; door.querySelector('.wreath').innerHTML = w
   names.forEach((n, i) => { const b = el('button', { type: 'button', className: 'bell', ariaLabel: `${n}${i === 7 ? '（高音）' : ''}`, data: { i } }); b.innerHTML = `<svg viewBox="0 0 80 92" aria-hidden="true"><path d="M36 4h8v12h-8z" fill="#7c3a18"/><circle cx="40" cy="80" r="8" fill="#7c3a18"/><path d="M40 12c17 0 23 14 24 34 .6 12 4 18 10 24 2 2 .5 6-2.5 6h-63C5.5 76 4 72 6 70c6-6 9.4-12 10-24C17 26 23 12 40 12Z" fill="${colors[i]}"/><path d="M26 24c-5 7-6 18-7 28" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".55"/></svg>${n}`; bells.append(b) })
   const all = [...bells.children]
-  const near = new IntersectionObserver(e => { if (e[0].isIntersecting) { near.disconnect(); loadBells().catch(() => {}) } }, { rootMargin: '1200px' }); near.observe(door)
+  const near = new IntersectionObserver(e => { if (e[0].isIntersecting) { near.disconnect(); loadBells().catch(() => {}) } }, { rootMargin: '6000px' }); near.observe(door)
   const tune = [2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 2, 1, 4, 2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 4, 4, 3, 1, 0]; let at = -1
   const mark = () => all.forEach((b, i) => b.classList.toggle('next', at >= 0 && tune[at] === i))
   function hit(i) {
