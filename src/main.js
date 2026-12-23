@@ -2,6 +2,7 @@ import photos from './photos.json'
 import { DAYS, BEST, CHAPTERS, SONGS, GRADES, SHORTS, sec, clock } from './data.js'
 import { createTree } from './tree.js'
 import { snowTitle } from './snow.js'
+import { watchUpdate } from './update.js'
 import { lineSite, lineBest, lineDay, lineSong, lineShort } from './share.js'
 import { wake, bell, loadBells, music, musicOn, onMusicFail } from './sound.js'
 
@@ -70,7 +71,7 @@ CHAPTERS.forEach(([t, name, d, who]) => wire.append(el('li', {}, el('button', { 
 const lamps = $$('#wire button')
 function glow() { if (!best?.getCurrentTime) return; const t = best.getCurrentTime() + .3; let now = 0; CHAPTERS.forEach(([s], i) => { if (t >= s) now = i; lamps[i].classList.toggle('lit', t >= s) }); lamps.forEach((b, i) => { b.classList.toggle('now', i === now); i === now ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current') }) }
 async function playBest(t) {
-  $('#best').scrollIntoView({ block: 'start' })
+  (innerHeight < 600 ? bestBox : $('#best')).scrollIntoView({ block: 'start' }) // 手機橫拿時直接對準影片
   if (best) { quiet(best); if ([-1, 5].includes(best.getPlayerState())) best.loadVideoById({ videoId: BEST.yt, startSeconds: t }); else { best.seekTo(t, true); best.playVideo() } return }
   if (bestReady) return
   bestReady = true; const slot = el('div'); bestBox.replaceChildren(slot); if (musicOn()) setMusic(false)
@@ -95,7 +96,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-seek
 // ---------- 點歌單 ----------
 { const table = $('#table'), picked = $('#picked'), box = $('#baubles')
   const head = el('tr', {}, el('th', { className: 'corner', scope: 'col', textContent: '14 首歌和舞' }))
-  for (const d of [1, 2, 3]) { const D = DAYS[d]; head.append(el('th', { scope: 'col', className: `d${d}`, data: { c: d } }, out(el('a', { href: watch(D.yt) }, el('img', { src: `./img/cover-d${d}.webp`, alt: '', width: 900, height: 506, loading: 'lazy' }), el('b', { textContent: D.name }), el('span', { textContent: `${D.date}，${D.who}` }), el('em', { textContent: `${D.len}完整版` }))), lineBtn(lineDay(d), '傳這一天', `把${D.name}傳到 LINE`))) }
+  for (const d of [1, 2, 3]) { const D = DAYS[d]; head.append(el('th', { scope: 'col', className: `d${d}`, data: { c: d } }, out(el('a', { href: watch(D.yt) }, el('img', { src: `./img/cover-d${d}.webp`, alt: '', width: 900, height: 506, loading: 'lazy' }), el('b', { textContent: D.name }), el('span', {}, `${D.date}，`, el('i', { className: 'nw', textContent: D.who })), el('em', { textContent: `${D.len}完整版` }))), lineBtn(lineDay(d), '傳這一天', `把${D.name}傳到 LINE`))) }
   const body = el('tbody')
   for (const [name, who, ...ts] of SONGS) body.append(el('tr', {}, el('th', { scope: 'row' }, name, el('small', { textContent: who })), ...ts.map((t, i) => el('td', { className: `d${i + 1}`, data: { c: i + 1, name: DAYS[i + 1].name } }, ...(t ? [(a => (a.setAttribute('aria-label', `${DAYS[i + 1].name}的${name}，從 ${t} 開始播`), a))(out(el('a', { className: 't', href: watch(DAYS[i + 1].yt, sec(t)), textContent: t }))), lineBtn(lineSong(i + 1, name, t), '', `把${DAYS[i + 1].name}的〈${name}〉傳到 LINE`)] : [el('span', { className: 'none', textContent: '這天沒有' })])))))
   table.append(el('thead', {}, head), body)
@@ -197,3 +198,6 @@ window.__site = { tree, title }
 $('#bestShare').append(lineBtn(lineBest(), '把大精華傳到 LINE')); $('#siteShare').append(lineBtn(lineSite(), '把網站傳到 LINE'))
 // 從別人傳來的 ?day=3 打開：先看那一天，不會蓋掉自己記住的年級
 { const d = +new URLSearchParams(location.search).get('day'); setKids(kept(), DAYS[d] && d ? d : 0); if (DAYS[d] && d && !location.hash) addEventListener('load', () => $('#songs').scrollIntoView({ behavior: 'instant' }), { once: true }) }
+
+// ---------- 有新版本時提醒：正在看大圖或看影片就先不打擾 ----------
+watchUpdate(() => { const f = document.activeElement, r = f?.tagName === 'IFRAME' && f.getBoundingClientRect(); return viewer.open || !!document.fullscreenElement || best?.getPlayerState?.() === 1 || !!r && r.bottom > 0 && r.top < innerHeight })

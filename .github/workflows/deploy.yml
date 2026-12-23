@@ -10,6 +10,8 @@ jobs:
     environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v4
+      # 內容有變就換版本號，訪客才會收到「網站更新了」的通知
+      - run: node 工具/蓋版本.cjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
