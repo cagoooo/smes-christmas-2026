@@ -6,6 +6,11 @@
   --fs-sm:.92rem; --fs-base:1.05rem; --fs-md:1.2rem; --fs-lg:1.5rem; --fs-xl:clamp(1.9rem,1.2rem + 2.6vw,3.5rem);
   --maxw:min(1680px,92vw); --top:68px;
 }
+/* 字型只含這個網站用得到的字，由 工具/做字型.cjs 產生 */
+@font-face{font-family:"Chiron GoRound TC";font-weight:500;font-display:swap;src:url(fonts/round-500.woff2?v=05bae11b) format("woff2")}
+@font-face{font-family:"Chiron GoRound TC";font-weight:700;font-display:swap;src:url(fonts/round-700.woff2?v=0511f0db) format("woff2")}
+@font-face{font-family:"Chiron GoRound TC";font-weight:900;font-display:swap;src:url(fonts/round-900.woff2?v=d663007b) format("woff2")}
+@font-face{font-family:"Iansui";font-weight:400;font-display:swap;src:url(fonts/hand-400.woff2?v=32eb0987) format("woff2")}
 *{box-sizing:border-box;margin:0}
 html{font-size:16px;scroll-behavior:smooth;scroll-padding-top:var(--top);-webkit-text-size-adjust:100%}
 @media screen and (min-width:768px){html{font-size:17px}}
@@ -20,7 +25,7 @@ ol,ul{list-style:none;padding:0}
 h1,h2{font-weight:900;line-height:1.2;text-wrap:balance}
 h2{font-size:var(--fs-xl);letter-spacing:.01em}
 .nw{display:inline-block}
-.lead,.head p,.picked,.foot-points span{text-wrap:pretty}
+.head p,.picked,.foot-points span{text-wrap:pretty}.lead{text-wrap:balance}
 :focus-visible{outline:3px solid #2f6bff;outline-offset:3px;border-radius:8px}
 .climb :focus-visible,.door-sec :focus-visible,.viewer :focus-visible,.top.night :focus-visible{outline-color:#ffe08a}
 .wrap{width:var(--maxw);margin-inline:auto}
@@ -132,10 +137,10 @@ tbody th{font-weight:700;line-height:1.35}tbody th small{display:block;font-weig
 .t{display:inline-flex;align-items:center;gap:.55rem;min-height:44px;padding:.2rem 1.1rem;border-radius:999px;background:color-mix(in srgb,var(--c) 11%,#fff);color:var(--c);font-weight:900;text-decoration:none;font-variant-numeric:tabular-nums}
 .t::before{content:"";border:solid transparent;border-width:.36em 0 .36em .6em;border-left-color:currentColor}.t:hover{background:var(--c);color:#fff}
 .none{color:#6a7793;font-size:var(--fs-sm);padding-left:1.1rem}
-table[data-day="1"] [data-c]:not([data-c="1"]),table[data-day="2"] [data-c]:not([data-c="2"]),table[data-day="3"] [data-c]:not([data-c="3"]){opacity:.3}
-table[data-day] [data-c]:hover{opacity:1!important}
+table[data-days]:not([data-days~="1"]) [data-c="1"],table[data-days]:not([data-days~="2"]) [data-c="2"],table[data-days]:not([data-days~="3"]) [data-c="3"]{opacity:.55}
+table[data-days] [data-c]:hover{opacity:1!important}
 
-thead .send{margin-top:.6rem}tbody td{white-space:nowrap}
+thead .send{margin-top:.6rem}thead .send span{display:inline;font:inherit;color:inherit}tbody td{white-space:nowrap}
 
 /* 直式短片 */
 .shorts{background:linear-gradient(#d6e6fa,#e9edf9);padding:clamp(3rem,6vw,6rem) 0 clamp(4rem,7vw,7rem)}
@@ -224,13 +229,18 @@ thead .send{margin-top:.6rem}tbody td{white-space:nowrap}
   .screen{border-radius:12px}.best .screen{margin-inline:-4.5vw;border-radius:0}
   .wire{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-flow:row;grid-template-rows:none}.wire::before{display:block}
   .baubles{justify-content:center;gap:2.7rem 1rem}.bauble{width:4.7rem;font-size:1.05rem}
-  /* 手機的點歌單一次只看一天 */
-  .board{margin-inline:-2vw;padding:.7rem}thead th:first-child,table:not([data-day]) [data-c]:not([data-c="1"]),table[data-day="1"] [data-c]:not([data-c="1"]),table[data-day="2"] [data-c]:not([data-c="2"]),table[data-day="3"] [data-c]:not([data-c="3"]){display:none}
+  /* 手機的點歌單只放選到的那幾天，選兩個孩子時歌名在上、兩天的時間並排 */
+  .board{margin-inline:-2vw;padding:.7rem}thead th:first-child,table:not([data-days]) [data-c]:not([data-c="1"]),table[data-days]:not([data-days~="1"]) [data-c="1"],table[data-days]:not([data-days~="2"]) [data-c="2"],table[data-days]:not([data-days~="3"]) [data-c="3"]{display:none}
   table{table-layout:auto}thead th{display:block}thead tr{display:block}tbody,tbody tr{display:block}tbody tr{display:flex;align-items:center;justify-content:space-between;gap:.6rem}tbody td{flex:none}
   .phones{grid-auto-columns:66vw;margin-inline:-4.5vw;padding-inline:17vw}
   .filters button{padding-inline:1.05rem}.filters .show{margin-left:0}
   .mosaic{--h:21vw}.mosaic span{display:none}
   .send.only{margin-left:.1rem}tbody td{display:flex;align-items:center}
+  :is([data-n="2"],[data-n="3"]) thead tr{display:flex;gap:.3rem}:is([data-n="2"],[data-n="3"]) thead th{flex:1 1 0;min-width:0;padding-inline:.25rem}
+  :is([data-n="2"],[data-n="3"]) tbody tr{flex-wrap:wrap;gap:0 .3rem;padding:.5rem 0}:is([data-n="2"],[data-n="3"]) tbody th{flex:0 0 100%;padding-block:.2rem}
+  :is([data-n="2"],[data-n="3"]) tbody td{flex:1 1 0;min-width:0;flex-wrap:wrap;align-content:flex-start;padding:.1rem .25rem}:is([data-n="2"],[data-n="3"]) tbody td::before{content:attr(data-name);flex:0 0 100%;font-size:var(--fs-sm);font-weight:700;color:var(--c)}
+  :is([data-n="2"],[data-n="3"]) .none{padding:.6rem 0}
+  [data-n="3"] thead em,[data-n="3"] thead .send svg,[data-n="3"] tbody .send{display:none}[data-n="3"] .send{padding-inline:.6rem}[data-n="3"] .t{padding-inline:.7rem;gap:.4rem}
   .thanks-in{grid-template-columns:minmax(0,1fr)}
   .doorway{border-radius:46vw 46vw 12px 12px;box-shadow:0 0 0 8px #7c5a34,0 0 0 12px #4b3520;width:calc(100% - 24px)}.room{padding:32vw 1rem 2rem}.bells{grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;max-width:20rem}.bell svg{max-width:64px}
   .foot-points{grid-template-columns:minmax(0,1fr)}.foot-end{flex-direction:column;align-items:center;text-align:center}.ver{margin:0}

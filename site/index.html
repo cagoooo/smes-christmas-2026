@@ -24,10 +24,10 @@
 <link rel="icon" href="./icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="manifest" href="./site.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700;900&family=Iansui&display=swap">
-<link rel="stylesheet" href="./style.css?v=1.2.0">
+<link rel="preload" href="fonts/round-900.woff2?v=d663007b" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/round-500.woff2?v=05bae11b" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/round-700.woff2?v=0511f0db" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css?v=1.3.0">
 </head>
 <body>
 <a class="skip" href="#best">跳到影片</a>
@@ -81,8 +81,8 @@
 
 <section class="songs" id="songs">
   <div class="wrap">
-    <div class="head"><h2><span class="nw">想找自己的孩子，</span><span class="nw">先選年級</span></h2><p>每個年級看的是不同一天，選好以後點歌名旁的時間，會從那一首開始播，旁邊的綠色泡泡可以把那首歌傳到 LINE</p></div>
-    <div class="baubles" id="baubles" role="group" aria-label="選年級"></div>
+    <div class="head"><h2><span class="nw">想找自己的孩子，</span><span class="nw">先選年級</span></h2><p>每個年級看的是不同一天，家裡有幾個孩子就選幾個，再按一次可以取消，點歌名旁的時間會從那一首開始播，綠色泡泡可以把那首歌傳到 LINE</p></div>
+    <div class="baubles" id="baubles" role="group" aria-label="選年級，可以選好幾個"></div>
     <p class="picked" id="picked" aria-live="polite"></p>
     <div class="board"><table id="table"></table></div>
   </div>
@@ -142,7 +142,7 @@
     </ul>
     <nav class="foot-links" aria-label="快速連結"><a href="#climb">回到樹下</a><a href="#best">大精華</a><a href="#songs">點歌單</a><a href="#photos">照片</a><a href="https://www.smes.tyc.edu.tw" target="_blank" rel="noopener">石門國小網站</a></nav>
   </div>
-  <div class="wrap foot-end"><p>Made with <span class="heart" role="img" aria-label="愛心">❤️</span> by <a href="https://cagoooo.github.io/Akai/" target="_blank" rel="noopener noreferrer">阿凱老師</a></p><p class="school">桃園市龍潭區石門國民小學</p><p class="ver">v1.2.0</p></div>
+  <div class="wrap foot-end"><p>Made with <span class="heart" role="img" aria-label="愛心">❤️</span> by <a href="https://cagoooo.github.io/Akai/" target="_blank" rel="noopener noreferrer">阿凱老師</a></p><p class="school">桃園市龍潭區石門國民小學</p><p class="ver">v1.3.0</p></div>
 </footer>
 
 <dialog class="viewer" id="viewer" aria-label="照片">
@@ -151,6 +151,6 @@
   <button type="button" class="pill v-auto" id="vAuto" aria-pressed="false">自動播放</button><button type="button" class="pill v-close" id="vClose">關閉</button>
 </dialog>
 <noscript><p class="noscript">這個網站需要開啟 JavaScript 才能看到聖誕樹和照片，影片可以直接到 <a href="https://youtu.be/WKHLTRJj7fg">YouTube 看三天大精華</a></p></noscript>
-<script src="./app.js?v=1.2.0" defer></script>
+<script src="./app.js?v=1.3.0" defer></script>
 </body>
 </html>

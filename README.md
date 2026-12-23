@@ -9,7 +9,7 @@
 
 ## 常用
 - 改文字：`site/index.html`；改歌曲時間：`src/data.js`，改完要打包
-- 打包：`node 工具/打包.cjs`
+- 打包：`node 工具/打包.cjs`，如果提醒有新字，先跑 `node 工具/做字型.cjs` 再打包一次
 - 本機預覽：`node 工具/伺服器.cjs`，打開 http://127.0.0.1:24120/
 - 拿掉一張照片：從 `src/photos.json` 刪掉那一筆、刪掉 `site/photo/` 裡同編號的檔案，跑 `node 工具/做縮影.cjs`，再打包
 - 手機的「精選」照片：`src/photos.json` 裡 `tree` 有數字的那些，也就是掛在聖誕樹上的照片
@@ -26,4 +26,4 @@
 - 照片全部是「三天大精華」影片裡公開過的，網站和程式不寫老師、學生的姓名
 - 第一天、第二天完整版在 YouTube 關閉了嵌入，所以完整版一律另開 YouTube 播放
 - 歌曲權利屬於原作者與原唱，影片為校園活動紀錄
-- 3D 使用 three.js（MIT），字型使用 Google Fonts 的 Chiron GoRound TC 與 Iansui（SIL OFL）
+- 3D 使用 three.js（MIT），字型使用 Google Fonts 的 Chiron GoRound TC 與 Iansui（SIL OFL，授權全文在 `site/fonts/`），`site/fonts/` 裡只留這個網站用得到的字
