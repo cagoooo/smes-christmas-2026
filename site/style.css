@@ -20,6 +20,7 @@ ol,ul{list-style:none;padding:0}
 h1,h2{font-weight:900;line-height:1.2;text-wrap:balance}
 h2{font-size:var(--fs-xl);letter-spacing:.01em}
 .nw{display:inline-block}
+.lead,.head p,.picked,.foot-points span{text-wrap:pretty}
 :focus-visible{outline:3px solid #2f6bff;outline-offset:3px;border-radius:8px}
 .climb :focus-visible,.door-sec :focus-visible,.viewer :focus-visible,.top.night :focus-visible{outline-color:#ffe08a}
 .wrap{width:var(--maxw);margin-inline:auto}
@@ -35,6 +36,12 @@ section{position:relative}
 .line-btn{border:2px solid rgba(255,255,255,.75);color:#fff;background:rgba(11,22,54,.35)}.line-btn:hover{background:rgba(255,255,255,.16)}
 .acts{display:flex;flex-wrap:wrap;gap:.9rem 1.1rem}.acts.center{justify-content:center}
 .pill{min-height:44px;padding:.3rem 1.15rem;border-radius:999px;background:rgba(11,22,54,.86);color:#fff;font-weight:700;font-size:var(--fs-sm)}.pill:hover{background:#1c2f66}
+
+/* 傳到 LINE */
+.send{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;padding:.2rem 1.2rem;border-radius:999px;border:2px solid #0b8f45;background:#fff;color:#07652f;font-weight:700;font-size:var(--fs-sm);line-height:1.3;text-decoration:none;white-space:nowrap}
+.send svg{width:21px;height:21px;flex:none;color:#06a94a}.send:hover{background:#e4f8ec}
+.send.only{width:44px;padding:0;border-color:transparent;background:none;vertical-align:middle}.send.only:hover{background:#e4f8ec}
+.give{margin-top:1rem!important}.foot .give{margin-top:1rem!important}.foot .send span{display:inline;color:inherit;font-size:inherit}
 
 /* 頁首 */
 .top{position:fixed;inset:0 0 auto;z-index:50;height:var(--top);display:flex;align-items:center;gap:.6rem;padding:0 max(14px,4vw);color:var(--ink);background:rgba(255,255,255,.94);box-shadow:0 1px 0 rgba(20,33,63,.1);transition:background .4s,color .4s,box-shadow .4s}
@@ -128,11 +135,15 @@ tbody th{font-weight:700;line-height:1.35}tbody th small{display:block;font-weig
 table[data-day="1"] [data-c]:not([data-c="1"]),table[data-day="2"] [data-c]:not([data-c="2"]),table[data-day="3"] [data-c]:not([data-c="3"]){opacity:.3}
 table[data-day] [data-c]:hover{opacity:1!important}
 
+thead .send{margin-top:.6rem}tbody td{white-space:nowrap}
+
 /* 直式短片 */
 .shorts{background:linear-gradient(#d6e6fa,#e9edf9);padding:clamp(3rem,6vw,6rem) 0 clamp(4rem,7vw,7rem)}
 .phones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(1rem,2vw,2.2rem)}
 .phone .screen{aspect-ratio:9/16;border-radius:26px}.phone h3{font-weight:900;font-size:var(--fs-md);line-height:1.4;margin-top:1rem;color:var(--c)}.phone p{color:var(--ink2);font-size:var(--fs-sm)}
 .phone .play{width:clamp(60px,5vw,84px);background:var(--c);top:67%}
+
+.phone .send{margin-top:.7rem}.phone.mine .screen{box-shadow:0 0 0 5px #fff,0 0 0 10px var(--c),0 26px 40px -20px rgba(20,33,63,.6)}.phone.mine p{font-weight:700;color:var(--ink)}
 
 /* 照片牆：一排一排自動排滿 */
 .photos{background:linear-gradient(#e9edf9,#f4dcd8);padding:clamp(3rem,6vw,6rem) 0 clamp(4rem,7vw,7rem)}
@@ -144,7 +155,8 @@ table[data-day] [data-c]:hover{opacity:1!important}
 .mosaic img{width:100%;height:100%;object-fit:cover;transition:transform .5s}.mosaic button:hover img{transform:scale(1.045)}
 .mosaic span{position:absolute;inset:auto 0 0;padding:2.4rem 1rem .7rem;text-align:left;color:#fff;font-family:var(--hand);font-size:var(--fs-md);line-height:1.35;background:linear-gradient(transparent,rgba(8,14,38,.82));opacity:0;transition:opacity .25s}.mosaic button:hover span,.mosaic button:focus-visible span{opacity:1}
 .mosaic::after{content:"";flex:1000 1 0;height:0}
-.mosaic [hidden]{display:none}
+.mosaic [hidden],.more[hidden]{display:none}
+.note{font-weight:700;color:var(--ink)!important}.note:empty{display:none}.more{display:flex;justify-content:center;padding:1.8rem 1rem 0}
 
 /* 傍晚：謝謝 */
 .thanks{background:linear-gradient(#f4dcd8,#c79ab0 42%,#5b4a80 78%,#2a2c60);padding:clamp(3rem,6vw,6rem) 0 clamp(4rem,8vw,8rem)}
@@ -193,7 +205,7 @@ table[data-day] [data-c]:hover{opacity:1!important}
   .nav{display:none;position:absolute;top:100%;right:0;left:0;flex-direction:column;background:#fff;color:var(--ink);padding:.6rem 4vw 1.2rem;box-shadow:0 20px 30px -18px rgba(0,0,0,.5)}.nav.show{display:flex}.nav a{padding:.75rem 1rem;font-size:var(--fs-md)}
   .menu{display:flex}
   .player{grid-template-columns:minmax(0,1fr)}.player .screen{position:relative;top:0}.wire{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.4rem;grid-auto-flow:column;grid-template-rows:repeat(8,auto)}.wire::before{display:none}
-  .phones{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(230px,36vw);overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-4vw;padding:0 4vw 1rem}.phone{scroll-snap-align:center}
+  .phones{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(230px,36vw);overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-4vw;padding:12px 4vw 1rem}.phone{scroll-snap-align:center}
   .foot-in{grid-template-columns:minmax(0,1fr)}.foot-links{display:flex;flex-wrap:wrap;gap:.6rem}.foot-links a{padding:.55rem 1.1rem;border:1px solid rgba(219,229,251,.4);border-radius:999px}
 }
 /* ---------- 直的畫面：樹在上面、文字在下面（和 tree.js 的 portrait 同一個比例） ---------- */
@@ -217,7 +229,8 @@ table[data-day] [data-c]:hover{opacity:1!important}
   table{table-layout:auto}thead th{display:block}thead tr{display:block}tbody,tbody tr{display:block}tbody tr{display:flex;align-items:center;justify-content:space-between;gap:.6rem}tbody td{flex:none}
   .phones{grid-auto-columns:66vw;margin-inline:-4.5vw;padding-inline:17vw}
   .filters button{padding-inline:1.05rem}.filters .show{margin-left:0}
-  .mosaic span{display:none}
+  .mosaic{--h:21vw}.mosaic span{display:none}
+  .send.only{margin-left:.1rem}tbody td{display:flex;align-items:center}
   .thanks-in{grid-template-columns:minmax(0,1fr)}
   .doorway{border-radius:46vw 46vw 12px 12px;box-shadow:0 0 0 8px #7c5a34,0 0 0 12px #4b3520;width:calc(100% - 24px)}.room{padding:32vw 1rem 2rem}.bells{grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;max-width:20rem}.bell svg{max-width:64px}
   .foot-points{grid-template-columns:minmax(0,1fr)}.foot-end{flex-direction:column;align-items:center;text-align:center}.ver{margin:0}

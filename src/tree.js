@@ -1,4 +1,5 @@
 // 即時 3D 聖誕樹：三天的照片分三圈掛在樹上，鏡頭跟著捲動往上爬，爬到樹頂天就亮了
+import tiny from './tiny.json'
 import * as T from 'three'
 
 const TAU = Math.PI * 2
@@ -157,7 +158,8 @@ export function createTree(canvas, photos, { reduced = false, onPick, base = './
       const k = new T.Mesh(new T.BoxGeometry(.08, .2, .1), clip); k.position.y = -.06
       g.add(frame, pic, k, new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(0, 0, 0), new T.Vector3(0, .42, -.3)]), wire))
       g.position.set(Math.sin(q.a) * q.r, q.y + q.h * .5 + .15, Math.cos(q.a) * q.r); tree.add(g)
-      loader.load(`${base}photo/t/${q.p.id}.webp`, t => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; pic.material.map = t; pic.material.color.set(0xffffff); pic.material.needsUpdate = true; pic.userData.ready = true; dirty = true })
+      if (tiny[q.p.id]) loader.load(`data:image/webp;base64,${tiny[q.p.id]}`, t => { if (pic.userData.ready) return t.dispose(); t.colorSpace = T.SRGBColorSpace; pic.material.map = t; pic.material.color.set(0xffffff); pic.material.needsUpdate = true; dirty = true })
+      loader.load(`${base}photo/t/${q.p.id}.webp`, t => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; pic.material.map?.dispose(); pic.material.map = t; pic.material.color.set(0xffffff); pic.material.needsUpdate = true; pic.userData.ready = true; dirty = true })
       hung.push({ g, pic, q }); pickable.push(pic)
     } }
 
@@ -220,7 +222,7 @@ export function createTree(canvas, photos, { reduced = false, onPick, base = './
     warm.forEach((l, i) => { l.intensity = [17, 20, 13][i] * lit * (1 - .55 * dawn) * (1 + .05 * Math.sin(clock * 2 + i)) })
     balls.material.envMapIntensity = .35 + 1.5 * lit
     starMat.emissiveIntensity = 1.35 * on; glow.material.opacity = .62 * on; const g = 5.4 * on * (1 + .06 * Math.sin(clock * 2.4)); glow.scale.set(g, g, 1); star.rotation.y = -spin + Math.sin(clock * .7) * .35
-    for (const h of hung) { const q = h.q, l = h.pic.userData.ready ? .3 + .7 * clamp((litGoal - (q.y - BASE) / (TOP - BASE)) * 9) : .2; h.g.rotation.set(-.05 + .03 * Math.sin(clock * 1.5 + q.phase), q.a + .06 * Math.sin(clock * 1.1 + q.phase * 2), .045 * Math.sin(clock * 1.3 + q.phase * 3)); h.pic.material.color.setScalar(l) }
+    for (const h of hung) { const q = h.q, l = h.pic.material.map ? .3 + .7 * clamp((litGoal - (q.y - BASE) / (TOP - BASE)) * 9) : .2; h.g.rotation.set(-.05 + .03 * Math.sin(clock * 1.5 + q.phase), q.a + .06 * Math.sin(clock * 1.1 + q.phase * 2), .045 * Math.sin(clock * 1.3 + q.phase * 3)); h.pic.material.color.setScalar(l) }
     R.render(S, C)
   }
   const api = {

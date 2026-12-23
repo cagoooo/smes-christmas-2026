@@ -2,6 +2,7 @@ import photos from './photos.json'
 import { DAYS, BEST, CHAPTERS, SONGS, GRADES, SHORTS, sec, clock } from './data.js'
 import { createTree } from './tree.js'
 import { snowTitle } from './snow.js'
+import { lineSite, lineBest, lineDay, lineSong, lineShort } from './share.js'
 import { wake, bell, loadBells, music, musicOn, onMusicFail } from './sound.js'
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
@@ -9,6 +10,15 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
 const watch = (yt, s) => `https://www.youtube.com/watch?v=${yt}${s ? `&t=${s}s` : ''}`
 const out = a => Object.assign(a, { target: '_blank', rel: 'noopener' })
+const BUBBLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c5.3 0 9.4 3.3 9.4 7.5 0 3.5-3.6 7-9 10.3-.6.4-1.1-.1-1-.7l.3-2.2C6.5 17.6 2.6 14.6 2.6 10.7c0-4.2 4.1-7.5 9.4-7.5Z" fill="currentColor"/></svg>'
+const lineBtn = (href, text, label) => { const a = out(el('a', { className: text ? 'send' : 'send only', href })); a.innerHTML = BUBBLE + (text ? `<span>${text}</span>` : ''); if (label) { a.setAttribute('aria-label', label); a.title = label } return a }
+
+// ---------- 孩子在哪一天：選一次年級，點歌單、短片、照片一起跟著變，下次打開也記得 ----------
+const follow = [], KEY = 'smes-christmas-2026-grade'
+const kept = () => { try { return GRADES.find(([g]) => g === localStorage.getItem(KEY)) } catch { } }
+const keep = g => { try { g ? localStorage.setItem(KEY, g) : localStorage.removeItem(KEY) } catch { } }
+const setDay = (d, g = '') => follow.forEach(f => f(d, g))
+follow.push((d, g) => { $('#findKid').textContent = g ? `看${g}那一天` : '找我的孩子' })
 
 // ---------- 背景音樂 ----------
 const musicBtn = $('#music')
@@ -81,35 +91,52 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-seek
 // ---------- 點歌單 ----------
 { const table = $('#table'), picked = $('#picked'), box = $('#baubles')
   const head = el('tr', {}, el('th', { className: 'corner', scope: 'col', textContent: '14 首歌和舞' }))
-  for (const d of [1, 2, 3]) { const D = DAYS[d]; head.append(el('th', { scope: 'col', className: `d${d}`, data: { c: d } }, out(el('a', { href: watch(D.yt) }, el('img', { src: `./img/cover-d${d}.webp`, alt: '', width: 900, height: 506, loading: 'lazy' }), el('b', { textContent: D.name }), el('span', { textContent: `${D.date}，${D.who}` }), el('em', { textContent: `${D.len}完整版` }))))) }
+  for (const d of [1, 2, 3]) { const D = DAYS[d]; head.append(el('th', { scope: 'col', className: `d${d}`, data: { c: d } }, out(el('a', { href: watch(D.yt) }, el('img', { src: `./img/cover-d${d}.webp`, alt: '', width: 900, height: 506, loading: 'lazy' }), el('b', { textContent: D.name }), el('span', { textContent: `${D.date}，${D.who}` }), el('em', { textContent: `${D.len}完整版` }))), lineBtn(lineDay(d), '傳這一天', `把${D.name}傳到 LINE`))) }
   const body = el('tbody')
-  for (const [name, who, ...ts] of SONGS) body.append(el('tr', {}, el('th', { scope: 'row' }, name, el('small', { textContent: who })), ...ts.map((t, i) => el('td', { className: `d${i + 1}`, data: { c: i + 1 } }, t ? (a => (a.setAttribute('aria-label', `${DAYS[i + 1].name}的${name}，從 ${t} 開始播`), a))(out(el('a', { className: 't', href: watch(DAYS[i + 1].yt, sec(t)), textContent: t }))) : el('span', { className: 'none', textContent: '這天沒有' })))))
+  for (const [name, who, ...ts] of SONGS) body.append(el('tr', {}, el('th', { scope: 'row' }, name, el('small', { textContent: who })), ...ts.map((t, i) => el('td', { className: `d${i + 1}`, data: { c: i + 1 } }, ...(t ? [(a => (a.setAttribute('aria-label', `${DAYS[i + 1].name}的${name}，從 ${t} 開始播`), a))(out(el('a', { className: 't', href: watch(DAYS[i + 1].yt, sec(t)), textContent: t }))), lineBtn(lineSong(i + 1, name, t), '', `把${DAYS[i + 1].name}的〈${name}〉傳到 LINE`)] : [el('span', { className: 'none', textContent: '這天沒有' })])))))
   table.append(el('thead', {}, head), body)
   const say = '還沒選年級，下面三天的時間都可以點'
-  picked.textContent = say
   GRADES.forEach(([g, d]) => box.append(el('button', { type: 'button', className: `bauble d${d}`, textContent: g.replace('年級', ''), ariaPressed: 'false', ariaLabel: g, data: { d, g } })))
   box.addEventListener('click', e => {
     const b = e.target.closest('.bauble'); if (!b) return
-    const again = b.getAttribute('aria-pressed') === 'true'; $$('.bauble').forEach(x => x.setAttribute('aria-pressed', String(x === b && !again)))
-    if (again) { delete table.dataset.day; picked.textContent = say; return }
-    b.classList.remove('go-swing'); void b.offsetWidth; b.classList.add('go-swing')
-    const d = +b.dataset.d; table.dataset.day = d; picked.textContent = `${b.dataset.g}在${DAYS[d].name}，${DAYS[d].date}`
+    if (b.getAttribute('aria-pressed') === 'true') { keep(''); setDay(0); return }
+    b.classList.remove('go-swing'); void b.offsetWidth; b.classList.add('go-swing'); keep(b.dataset.g); setDay(+b.dataset.d, b.dataset.g)
+  })
+  follow.push((d, g) => {
+    $$('.bauble').forEach(x => x.setAttribute('aria-pressed', String(!!g && x.dataset.g === g))); d ? table.dataset.day = d : delete table.dataset.day
+    picked.textContent = !d ? say : g ? `${g}在${DAYS[d].name}，${DAYS[d].date}，下面的短片和照片也先放這一天` : `現在看的是${DAYS[d].name}，${DAYS[d].who}`
   }) }
 
 // ---------- 直式短片 ----------
-for (const s of SHORTS) $('#phones').append(el('article', { className: `phone d${s.d}` }, el('div', { className: 'screen' }, (b => (b.setAttribute('aria-label', `播放短片：${s.title}`), b))(el('button', { type: 'button', className: 'poster', data: { yt: s.yt } }, el('img', { src: `./img/${s.img}.webp`, alt: '', width: 640, height: 1138, loading: 'lazy' }), el('i', { className: 'play' })))), el('h3', { textContent: s.title }), el('p', { textContent: `${s.d ? DAYS[s.d].name : '三天綜合'}，${s.len}` })))
+for (const s of SHORTS) $('#phones').append(el('article', { className: `phone d${s.d}` }, el('div', { className: 'screen' }, (b => (b.setAttribute('aria-label', `播放短片：${s.title}`), b))(el('button', { type: 'button', className: 'poster', data: { yt: s.yt } }, el('img', { src: `./img/${s.img}.webp`, alt: '', width: 640, height: 1138, loading: 'lazy' }), el('i', { className: 'play' })))), el('h3', { textContent: s.title }), el('p', { textContent: `${s.d ? DAYS[s.d].name : '三天綜合'}，${s.len}` }), lineBtn(lineShort(s), '傳到 LINE', `把短片「${s.title}」傳到 LINE`)))
+{ const box = $('#phones'), cards = [...box.children]
+  follow.push((d, g) => {
+    const mine = i => !!d && SHORTS[i].d === d
+    cards.forEach((c, i) => { c.classList.toggle('mine', mine(i)); c.querySelector('p').textContent = `${SHORTS[i].d ? DAYS[SHORTS[i].d].name : '三天綜合'}，${SHORTS[i].len}${mine(i) && g ? `，${g}在這天` : ''}` })
+    // 播放中的短片一搬動就會重頭開始，所以有人在看就不換順序
+    if (!box.querySelector('iframe')) { box.append(...cards.filter((c, i) => mine(i)), ...cards.filter((c, i) => !mine(i))); box.scrollLeft = 0 }
+  }) }
 
 // ---------- 照片牆 ----------
-const mosaic = $('#mosaic'), filters = $('#filters'); let shown = photos
+const mosaic = $('#mosaic'), filters = $('#filters'), more = $('#more'), note = $('#photoNote'), small = matchMedia('(max-width:760px)').matches; let shown = photos
+const star = photos.filter(p => p.tree != null), sets = { star, 0: photos, 1: photos.filter(p => p.d === 1), 2: photos.filter(p => p.d === 2), 3: photos.filter(p => p.d === 3) }, cell = {}
 $('#photoCount').textContent = photos.length
 const caption = p => p.s === '開演前' ? `${DAYS[p.d].name}，開演前` : `${DAYS[p.d].name}，〈${p.s}〉`
-photos.forEach(p => { const b = el('button', { type: 'button', data: { id: p.id, d: p.d } }, el('img', { src: `./photo/s/${p.id}.webp`, alt: `${caption(p)}，${p.c}`, width: p.w, height: p.h, loading: 'lazy', decoding: 'async' }), el('span', { textContent: p.c })); b.style.setProperty('--r', (p.w / p.h).toFixed(3)); mosaic.append(b) })
-;[[0, '全部'], [1, '第一天'], [2, '第二天'], [3, '第三天']].forEach(([d, n]) => filters.append(el('button', { type: 'button', className: d ? `d${d}` : '', ariaPressed: String(!d), textContent: `${n} ${d ? photos.filter(p => p.d === d).length : photos.length}`, data: { d } })))
+photos.forEach(p => { const b = el('button', { type: 'button', data: { id: p.id, d: p.d } }, el('img', { src: `./photo/s/${p.id}.webp`, alt: `${caption(p)}，${p.c}`, width: p.w, height: p.h, loading: 'lazy', decoding: 'async' }), el('span', { textContent: p.c })); b.style.setProperty('--r', (p.w / p.h).toFixed(3)); cell[p.id] = b; mosaic.append(b) })
+// 手機先放精選，不然第 24 扇門要滑三十幾個螢幕才到
+;[...(small ? [['star', '精選']] : []), [0, '全部'], [1, '第一天'], [2, '第二天'], [3, '第三天']].forEach(([k, n]) => filters.append(el('button', { type: 'button', className: +k ? `d${k}` : '', textContent: `${n} ${sets[k].length}`, data: { k } })))
 filters.append(el('button', { type: 'button', className: 'show', textContent: '自動播放', data: { show: 1 } }))
 filters.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; if (b.dataset.show) { openViewer(shown[0].id, shown); auto(true); return }
-  const d = +b.dataset.d; shown = d ? photos.filter(p => p.d === d) : photos; [...filters.querySelectorAll('[data-d]')].forEach(x => x.setAttribute('aria-pressed', String(x === b))); for (const x of mosaic.children) x.hidden = !!d && +x.dataset.d !== d
+  pick(b.dataset.k)
 })
+function pick(k, say = '', list = sets[k]) {
+  shown = list; note.textContent = say; more.hidden = k !== 'star'; for (const x of filters.querySelectorAll('[data-k]')) x.setAttribute('aria-pressed', String(x.dataset.k === String(k)))
+  const on = new Set(list); for (const p of photos) cell[p.id].hidden = !on.has(p); mosaic.append(...list.map(p => cell[p.id]))
+}
+// 看全部：其他照片接在精選後面，不會跳掉正在看的位置
+more.append(el('button', { type: 'button', className: 'btn gold', textContent: `看全部 ${photos.length} 張`, onclick: () => { const others = photos.filter(p => p.tree == null); pick(0, '', [...star, ...others]); cell[others[0].id].focus({ preventScroll: true }) } }))
+follow.push((d, g) => d ? pick(d, `先放${g ? g + '在的' : ''}${DAYS[d].name}，${sets[d].length} 張`) : pick(small ? 'star' : 0))
 mosaic.addEventListener('click', e => { const b = e.target.closest('button'); if (b) openViewer(b.dataset.id, shown) })
 
 const viewer = $('#viewer'), vImg = $('#vImg'); let list = photos, at = 0, timer = 0
@@ -155,6 +182,12 @@ viewer.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); i
 
 // ---------- 目錄 ----------
 { const nav = $('#nav'), btn = $('#menu'), set = o => { nav.classList.toggle('show', o); btn.setAttribute('aria-expanded', String(o)) }; btn.onclick = () => set(!nav.classList.contains('show')); nav.addEventListener('click', e => { if (e.target.closest('a')) set(false) }); document.addEventListener('click', e => { if (!e.target.closest('.top')) set(false) }); addEventListener('keydown', e => { if (e.key === 'Escape') set(false) })
-  const links = [...nav.children], io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.setAttribute('aria-current', String(a.hash === `#${e.target.id}`))) }), { rootMargin: '-45% 0px -50% 0px' }); ['climb', 'dance', 'best', 'songs', 'shorts', 'photos', 'thanks', 'door'].forEach(id => io.observe(document.getElementById(id))) }
+  const links = [...nav.children], io = new IntersectionObserver(es => [...es].sort((a, b) => a.isIntersecting - b.isIntersecting).forEach(e => { for (const a of links) { const me = a.hash === `#${e.target.id}`; if (e.isIntersecting || me) a.setAttribute('aria-current', String(me && e.isIntersecting)) } }), { rootMargin: '-45% 0px -50% 0px' }); ['climb', 'dance', 'best', 'songs', 'shorts', 'photos', 'thanks', 'door'].forEach(id => io.observe(document.getElementById(id))) }
 
 window.__site = { tree, title }
+
+// ---------- 整個網站和大精華的分享 ----------
+$('#bestShare').append(lineBtn(lineBest(), '把大精華傳到 LINE')); $('#siteShare').append(lineBtn(lineSite(), '把網站傳到 LINE'))
+// 從別人傳來的 ?day=3 打開：先看那一天，不會蓋掉自己記住的年級
+{ const d = +new URLSearchParams(location.search).get('day'), mine = kept()
+  if (DAYS[d]) { setDay(d, mine?.[1] === d ? mine[0] : ''); if (!location.hash) addEventListener('load', () => $('#songs').scrollIntoView({ behavior: 'instant' }), { once: true }) } else mine ? setDay(mine[1], mine[0]) : setDay(0) }
