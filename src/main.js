@@ -2,7 +2,7 @@ import photos from './photos.json'
 import { DAYS, BEST, CHAPTERS, SONGS, GRADES, SHORTS, sec, clock } from './data.js'
 import { createTree } from './tree.js'
 import { snowTitle } from './snow.js'
-import { wake, bell, music, musicOn } from './sound.js'
+import { wake, bell, loadBells, music, musicOn, onMusicFail } from './sound.js'
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const [k, v] of Object.entries(props.data || {})) e.dataset[k] = v; e.append(...kids.filter(k => k != null)); return e }
@@ -10,10 +10,10 @@ const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
 const watch = (yt, s) => `https://www.youtube.com/watch?v=${yt}${s ? `&t=${s}s` : ''}`
 const out = a => Object.assign(a, { target: '_blank', rel: 'noopener' })
 
-// ---------- 音樂盒 ----------
+// ---------- 背景音樂 ----------
 const musicBtn = $('#music')
-function setMusic(on) { try { music(on) } catch { return } musicBtn.setAttribute('aria-pressed', on); musicBtn.lastElementChild.textContent = on ? '關音樂' : '放音樂' }
-musicBtn.addEventListener('click', () => setMusic(!musicOn()))
+function setMusic(on) { music(on); musicBtn.setAttribute('aria-pressed', on); musicBtn.lastElementChild.textContent = on ? '關音樂' : '放音樂' }
+musicBtn.addEventListener('click', () => setMusic(!musicOn())); onMusicFail(() => setMusic(false))
 document.addEventListener('visibilitychange', () => { if (document.hidden && musicOn()) setMusic(false) })
 
 // ---------- 聖誕樹與積雪標題 ----------
@@ -129,26 +129,27 @@ viewer.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); i
 { let x0 = null, y0 = 0; vImg.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY }); vImg.addEventListener('dragstart', e => e.preventDefault()); vImg.style.touchAction = 'pan-y'; viewer.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(e.clientY - y0)) step(dx < 0 ? 1 : -1); x0 = null }) }
 
 // ---------- 第 24 扇門 ----------
-{ const door = $('#doorway'), leaf = $('#leaf'), bells = $('#bells'), cheer = $('#cheer'), names = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si', 'Do'], tones = [72, 74, 76, 77, 79, 81, 83, 84], colors = ['#c4202f', '#e0702a', '#e8b21f', '#3d9a4e', '#1b8a86', '#2549ad', '#6a3fa5', '#c4202f']
+{ const door = $('#doorway'), leaf = $('#leaf'), bells = $('#bells'), cheer = $('#cheer'), names = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si', 'Do'], colors = ['#c4202f', '#e0702a', '#e8b21f', '#3d9a4e', '#1b8a86', '#2549ad', '#6a3fa5', '#c4202f']
   // 花圈
   let w = '<svg viewBox="0 0 200 200">'; for (let i = 0; i < 190; i++) { const a = i * 2.39996, r = 78 + (i * 37 % 29) - 14, x = 100 + Math.cos(a) * r, y = 100 + Math.sin(a) * r; w += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="14" ry="5.5" transform="rotate(${(a * 57.3 + 60 + i * 23 % 50).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${['#0c3a2a', '#1f8a62', '#2ea876', '#15573f'][i % 4]}"/>` }
   for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + .3; w += `<circle cx="${(100 + Math.cos(a) * 77).toFixed(1)}" cy="${(100 + Math.sin(a) * 77).toFixed(1)}" r="${i % 2 ? 6 : 4.5}" fill="${i % 3 ? '#e23442' : '#ffd15c'}"/>` }
   w += '<path d="M100 180c-26-22-44-10-34 6 6 9 24 4 34-6Zm0 0c26-22 44-10 34 6-6 9-24 4-34-6Zm-3 2-14 26 13-5 5 12 4-33Zm6 0 14 26-13-5-5 12-4-33Z" fill="#c4202f"/><circle cx="100" cy="180" r="7" fill="#ee4b58"/></svg>'; door.querySelector('.wreath').innerHTML = w
   names.forEach((n, i) => { const b = el('button', { type: 'button', className: 'bell', ariaLabel: `${n}${i === 7 ? '（高音）' : ''}`, data: { i } }); b.innerHTML = `<svg viewBox="0 0 80 92" aria-hidden="true"><path d="M36 4h8v12h-8z" fill="#7c3a18"/><circle cx="40" cy="80" r="8" fill="#7c3a18"/><path d="M40 12c17 0 23 14 24 34 .6 12 4 18 10 24 2 2 .5 6-2.5 6h-63C5.5 76 4 72 6 70c6-6 9.4-12 10-24C17 26 23 12 40 12Z" fill="${colors[i]}"/><path d="M26 24c-5 7-6 18-7 28" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".55"/></svg>${n}`; bells.append(b) })
   const all = [...bells.children]
+  const near = new IntersectionObserver(e => { if (e[0].isIntersecting) { near.disconnect(); loadBells().catch(() => {}) } }, { rootMargin: '1200px' }); near.observe(door)
   const tune = [2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 2, 1, 4, 2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 4, 4, 3, 1, 0]; let at = -1
   const mark = () => all.forEach((b, i) => b.classList.toggle('next', at >= 0 && tune[at] === i))
   function hit(i) {
-    if (musicOn()) setMusic(false); bell(tones[i]); const b = all[i]; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit')
+    if (musicOn()) setMusic(false); bell(i); const b = all[i]; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit')
     if (at < 0) return; if (i !== tune[at]) { cheer.textContent = '敲發亮的那一顆'; return } at++; cheer.textContent = `還有 ${tune.length - at} 下`
-    if (at >= tune.length) { at = -1; cheer.textContent = '敲完了！平安夜快樂，聖誕快樂！'; $('#guide').textContent = '再敲一次';[0, 2, 4, 7, 4, 7].forEach((k, n) => setTimeout(() => { bell(tones[k], .4); all[k].classList.remove('hit'); void all[k].offsetWidth; all[k].classList.add('hit') }, 420 + n * 150)) } mark()
+    if (at >= tune.length) { at = -1; cheer.textContent = '敲完了！平安夜快樂，聖誕快樂！'; $('#guide').textContent = '再敲一次';[0, 2, 4, 7, 4, 7].forEach((k, n) => setTimeout(() => { bell(k, .5); all[k].classList.remove('hit'); void all[k].offsetWidth; all[k].classList.add('hit') }, 420 + n * 150)) } mark()
   }
   bells.addEventListener('pointerdown', e => { const b = e.target.closest('.bell'); if (b) { e.preventDefault(); hit(+b.dataset.i) } })
   bells.addEventListener('keydown', e => { const b = e.target.closest('.bell'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hit(+b.dataset.i) } })
   addEventListener('keydown', e => { if (door.classList.contains('open') && !viewer.open && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-8]$/.test(e.key) && door.getBoundingClientRect().top < innerHeight && door.getBoundingClientRect().bottom > 0) hit(+e.key - 1) })
   $('#guide').onclick = () => { wake(); at = 0; mark(); cheer.textContent = '敲發亮的那一顆' }
   const turn = open => { door.classList.toggle('open', open); leaf.setAttribute('aria-expanded', String(open)); at = -1; mark(); cheer.textContent = '' }
-  leaf.onclick = () => { wake();[7, 4, 7].forEach((k, n) => setTimeout(() => bell(tones[k], .35), n * 170)); turn(true); setTimeout(() => $('#guide').focus({ preventScroll: true }), 1300) }
+  leaf.onclick = () => { wake();[7, 4, 7].forEach((k, n) => setTimeout(() => bell(k, .45), n * 170)); turn(true); setTimeout(() => $('#guide').focus({ preventScroll: true }), 1300) }
   $('#closeDoor').onclick = () => { turn(false); setTimeout(() => leaf.focus({ preventScroll: true }), 100) }
 }
 
