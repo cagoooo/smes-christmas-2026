@@ -28,15 +28,15 @@
 <meta name="twitter:image:alt" content="雪夜裡掛滿照片的聖誕樹，旁邊是積了雪的大字「三天一個聖誕」和石門國小校徽">
 <meta name="application-name" content="石門聖誕">
 <meta name="apple-mobile-web-app-title" content="石門聖誕">
-<meta name="build-version" content="20261223-230659">
+<meta name="build-version" content="20261224-065205">
 <link rel="icon" href="./favicon.ico?v=645a668e" sizes="16x16 32x32 48x48">
 <link rel="icon" href="./icon-192.png?v=b02f75ea" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=29591136">
 <link rel="manifest" href="./site.webmanifest?v=ac1dc038">
-<link rel="preload" href="fonts/round-900.woff2?v=bf6b2a94" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/round-500.woff2?v=7152193b" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/round-700.woff2?v=584117fb" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css?v=ada72b3a">
+<link rel="preload" href="fonts/round-900.woff2?v=30c7181b" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/round-500.woff2?v=901e5c48" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/round-700.woff2?v=ff038368" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css?v=2a51f4e4">
 <!-- 下面這行讓瀏覽器等樣式到齊再往下走，iPhone 網路慢的時候標題和聖誕樹才不會量錯大小 -->
 <script>document.documentElement.className="ready"</script>
 </head>
@@ -109,7 +109,8 @@
 <section class="photos" id="photos">
   <div class="wrap head"><h2><span class="nw"><span id="photoCount">83</span> 張照片，</span><span class="nw">留住三個早上</span></h2><p>點開照片，按下面的按鈕，就會跳到影片裡拍照的那一刻，開演前拍的幾張沒有影片</p>
     <div class="filters" id="filters" role="group" aria-label="選哪一天的照片"></div>
-    <p class="note" id="photoNote" aria-live="polite"></p></div>
+    <p class="note" id="photoNote" aria-live="polite"></p>
+    <p class="note off" id="photoOff" role="status" hidden>有些照片沒載入，可能是網路不穩，連上後會自動補上 <button type="button" class="pill">再試一次</button></p></div>
   <div class="mosaic" id="mosaic"></div>
   <p class="more" id="more" hidden></p>
 </section>
@@ -120,7 +121,7 @@
       <h2>謝謝你們</h2>
       <p>謝謝台上的老師、國樂團和自治市的孩子，你們把每一首歌都練到最好</p>
       <p>謝謝拍照、錄影、布置和照顧孩子的每一位夥伴，沒有你們，就沒有這些畫面</p>
-      <p>最謝謝的，是台下每一個跟著唱、跟著跳的你</p>
+      <p>最謝謝的，是台下<span class="nw">每一個跟著唱、</span><span class="nw">跟著跳的你</span></p>
       <p class="sign">石門國小，2026 年聖誕節</p>
     </article>
     <div class="before"><div class="screen" id="teaser"><button type="button" class="poster" data-yt="glxXnhRGw_4" aria-label="播放聖誕節活動預告"><img src="./img/cover-teaser.webp" alt="活動開始前空空的舞台，投影寫著 2026 聖誕趴踢" width="900" height="506" loading="lazy"><i class="play" aria-hidden="true"></i></button></div><p>活動開始前，教師樂團「12月天」的團練預告</p></div>
@@ -153,15 +154,16 @@
     </ul>
     <nav class="foot-links" aria-label="快速連結"><a href="#climb">回到樹下</a><a href="#best">大精華</a><a href="#songs">點歌單</a><a href="#photos">照片</a><a href="https://www.smes.tyc.edu.tw" target="_blank" rel="noopener">石門國小網站</a></nav>
   </div>
-  <div class="wrap foot-end"><p>Made with <span class="heart" role="img" aria-label="愛心">❤️</span> by <a href="https://cagoooo.github.io/Akai/" target="_blank" rel="noopener noreferrer">阿凱老師</a></p><p class="school">桃園市龍潭區石門國民小學</p><p class="ver">v1.4.1</p></div>
+  <div class="wrap foot-end"><p>Made with <span class="heart" role="img" aria-label="愛心">❤️</span> by <a href="https://cagoooo.github.io/Akai/" target="_blank" rel="noopener noreferrer">阿凱老師</a></p><p class="school">桃園市龍潭區石門國民小學</p><p class="ver">v1.5.0</p></div>
 </footer>
 
 <dialog class="viewer" id="viewer" aria-label="照片">
   <figure tabindex="-1" autofocus><img id="vImg" alt=""><figcaption><p id="vText"></p><span id="vMeta"></span><a class="btn gold" id="vLink" target="_blank" rel="noopener">看這一刻的影片</a></figcaption></figure>
+  <button type="button" class="btn line-btn v-gone" id="vGone" hidden>照片沒載入，點這裡再試一次</button>
   <button type="button" class="v-btn prev" id="vPrev" aria-label="上一張"></button><button type="button" class="v-btn next" id="vNext" aria-label="下一張"></button>
-  <button type="button" class="pill v-auto" id="vAuto" aria-pressed="false">自動播放</button><button type="button" class="pill v-close" id="vClose">關閉</button>
+  <button type="button" class="pill v-auto" id="vAuto" aria-pressed="false">自動播放</button><button type="button" class="pill v-zoom" id="vZoom" aria-pressed="false">放大</button><button type="button" class="pill v-close" id="vClose">關閉</button>
 </dialog>
 <noscript><p class="noscript">這個網站需要開啟 JavaScript 才能看到聖誕樹和照片，影片可以直接到 <a href="https://youtu.be/WKHLTRJj7fg">YouTube 看三天大精華</a></p></noscript>
-<script src="./app.js?v=152a11f0" defer></script>
+<script src="./app.js?v=3e38573c" defer></script>
 </body>
 </html>

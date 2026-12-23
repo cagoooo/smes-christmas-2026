@@ -58,28 +58,40 @@ addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => {
 
 // ---------- YouTube：點了才載入 ----------
 let api
-const loadAPI = () => api ||= new Promise((ok, no) => { if (window.YT?.Player) return ok(window.YT); window.onYouTubeIframeAPIReady = () => ok(window.YT); const s = el('script', { src: 'https://www.youtube.com/iframe_api' }); s.onerror = no; document.head.append(s) })
+const loadAPI = () => api ||= new Promise((ok, no) => { if (window.YT?.Player) return ok(window.YT); window.onYouTubeIframeAPIReady = () => ok(window.YT); const s = el('script', { src: 'https://www.youtube.com/iframe_api' }); s.onerror = () => { s.remove(); api = null; no() }; document.head.append(s) })
 const players = new Set()
 const quiet = me => { if (musicOn()) setMusic(false); for (const p of players) if (p !== me) { p.pauseVideo ? p.pauseVideo() : p.contentWindow?.postMessage('{"event":"command","func":"pauseVideo","args":[]}', '*') } }
+// 連不上 YouTube 時給一條路走，不要只剩黑畫面；9 秒還沒好就先出現說明，後來連上了會自己收掉
+const loading = () => el('p', { className: 'loading', textContent: '影片載入中' })
+function guard(box, yt, t, again) {
+  let help = null, over = false
+  const show = (say = ['影片還沒出來，', '可能是這裡', '連不上 YouTube']) => { if (over || help) return; help = el('div', { className: 'help' }, el('p', {}, ...say.map(x => el('span', { className: 'nw', textContent: x }))), el('div', { className: 'acts center' }, out(el('a', { className: 'btn gold', href: watch(yt, t), textContent: '到 YouTube 看' })), el('button', { type: 'button', className: 'btn line-btn', textContent: '再試一次', onclick: () => { end(); again() } }))); help.setAttribute('role', 'status'); box.append(help) }
+  const timer = setTimeout(show, 9000), end = () => { over = true; clearTimeout(timer); help?.remove(); help = null }
+  return { show, end, ok() { clearTimeout(timer); help?.remove(); help = null }, get stuck() { return !!help } }
+}
+const GONE = ['這支影片', '沒辦法在這裡播放，', '可以到 YouTube 看']
 function embed(box, yt, name) {
-  const f = el('iframe', { title: name, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullscreen: true, referrerPolicy: 'strict-origin-when-cross-origin', src: `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0&playsinline=1&enablejsapi=1` })
-  quiet(f); players.add(f); box.replaceChildren(f); f.focus()
+  const f = el('iframe', { title: name, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullscreen: true, referrerPolicy: 'strict-origin-when-cross-origin', src: `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${location.origin}` })
+  quiet(f); players.add(f); box.replaceChildren(loading(), f); f.focus()
+  const g = guard(box, yt, 0, () => { players.delete(f); embed(box, yt, name) })
+  loadAPI().then(YT => { if (!f.isConnected) return; const p = new YT.Player(f, { events: { onReady: () => { players.delete(f); players.add(p); g.ok() }, onStateChange: e => { if (e.data === 1) { quiet(p); g.ok() } }, onError: () => g.show(GONE) } }) }).catch(() => g.show())
 }
 // 大精華：燈串跟著播放進度一顆一顆亮
-const wire = $('#wire'), bestBox = $('#bestScreen'); let best = null, bestReady = null
+const wire = $('#wire'), bestBox = $('#bestScreen'); let best = null, bestTry = null
 CHAPTERS.forEach(([t, name, d, who]) => wire.append(el('li', {}, el('button', { type: 'button', className: `d${d}`, data: { seek: t } }, el('i', { className: 'bulb' }), el('span', {}, el('strong', { textContent: name }), el('small', { textContent: d ? `${DAYS[d].name}，${who}` : who })), el('time', { textContent: clock(t) })))))
 const lamps = $$('#wire button')
 function glow() { if (!best?.getCurrentTime) return; const t = best.getCurrentTime() + .3; let now = 0; CHAPTERS.forEach(([s], i) => { if (t >= s) now = i; lamps[i].classList.toggle('lit', t >= s) }); lamps.forEach((b, i) => { b.classList.toggle('now', i === now); i === now ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current') }) }
 async function playBest(t) {
   (innerHeight < 600 ? bestBox : $('#best')).scrollIntoView({ block: 'start' }) // 手機橫拿時直接對準影片
   if (best) { quiet(best); if ([-1, 5].includes(best.getPlayerState())) best.loadVideoById({ videoId: BEST.yt, startSeconds: t }); else { best.seekTo(t, true); best.playVideo() } return }
-  if (bestReady) return
-  bestReady = true; const slot = el('div'); bestBox.replaceChildren(slot); if (musicOn()) setMusic(false)
+  if (bestTry && !bestTry.g.stuck) { bestTry.t = t; return } // 還在載入，記住最後點的那一首
+  bestTry?.g.end(); const slot = el('div'), me = bestTry = { t }; bestBox.replaceChildren(loading(), slot); if (musicOn()) setMusic(false)
+  me.g = guard(bestBox, BEST.yt, t, () => { bestTry = null; playBest(me.t) })
   try {
-    const YT = await loadAPI()
-    const p = new YT.Player(slot, { host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%', videoId: BEST.yt, playerVars: { autoplay: 1, rel: 0, playsinline: 1, start: t }, events: { onReady: () => { best = p; players.add(p); wire.classList.add('on'); setInterval(glow, 500) }, onStateChange: e => { if (e.data === 1) quiet(p) } } })
+    const YT = await loadAPI(); if (bestTry !== me) return
+    const p = new YT.Player(slot, { host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%', videoId: BEST.yt, playerVars: { autoplay: 1, rel: 0, playsinline: 1, start: t }, events: { onReady: () => { if (bestTry !== me) return; best = p; players.add(p); me.g.ok(); wire.classList.add('on'); setInterval(glow, 500); if (me.t !== t) p.seekTo(me.t, true) }, onStateChange: e => { if (e.data === 1) { quiet(p); me.g.ok() } }, onError: () => me.g.show(GONE) } })
     p.getIframe?.()?.setAttribute('title', BEST.title)
-  } catch { bestReady = null; bestBox.replaceChildren(out(el('a', { className: 'poster', href: watch(BEST.yt, t) }, el('img', { src: './img/cover-best.webp', alt: '到 YouTube 看三天大精華' })))) }
+  } catch { me.g.show() }
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-seek]'); if (b) playBest(+b.dataset.seek); const y = e.target.closest('.poster[data-yt]'); if (y) embed(y.parentElement, y.dataset.yt, y.getAttribute('aria-label')) })
 
@@ -143,11 +155,17 @@ function pick(k, say = '', list = sets[k]) {
 more.append(el('button', { type: 'button', className: 'btn gold', textContent: `看全部 ${photos.length} 張`, onclick: () => { const others = photos.filter(p => p.tree == null); pick(0, '', [...star, ...others]); cell[others[0].id].focus({ preventScroll: true }) } }))
 follow.push((days, ks) => { const l = days.flatMap(d => sets[d]); days.length % 3 ? pick(days.join(' '), `先放${days.length === 1 && ks.length ? join(ks) + '在的' : ''}${days.map(d => DAYS[d].name).join('和')}，${l.length} 張`, l) : pick(small ? 'star' : 0) })
 mosaic.addEventListener('click', e => { const b = e.target.closest('button'); if (b) openViewer(b.dataset.id, shown) })
+// 網路斷了：破圖先藏起來並說明，網路回來自動補上
+{ const off = $('#photoOff'), lost = new Set(), retry = () => { for (const i of [...lost]) { lost.delete(i); i.src = i.src } tell(); if (viewer.open && vGone.offsetWidth) show(at) }
+  const tell = () => { off.hidden = ![...lost].some(i => mosaic.contains(i)) }
+  addEventListener('error', e => { const i = e.target; if (i.tagName === 'IMG' && i !== vImg) { lost.add(i); i.classList.add('gone'); tell() } }, true)
+  document.addEventListener('load', e => { const i = e.target; if (i.tagName === 'IMG' && i.classList.contains('gone')) { i.classList.remove('gone'); lost.delete(i); tell() } }, true)
+  off.querySelector('button').onclick = retry; addEventListener('online', () => setTimeout(retry, 800)) }
 
-const viewer = $('#viewer'), vImg = $('#vImg'); let list = photos, at = 0, timer = 0
+const viewer = $('#viewer'), vImg = $('#vImg'), vGone = $('#vGone'); let list = photos, at = 0, timer = 0
 function show(i) {
-  at = (i + list.length) % list.length; const p = list[at], src = `./photo/l/${p.id}.webp`, im = new Image(); vImg.classList.add('wait')
-  im.onload = im.onerror = () => { if (list[at] === p) { vImg.src = src; vImg.alt = `${caption(p)}，${p.c}`; vImg.classList.remove('wait') } }; im.src = src
+  at = (i + list.length) % list.length; const p = list[at], src = `./photo/l/${p.id}.webp`, im = new Image(); zoom(1); vImg.classList.add('wait'); vGone.hidden = true
+  im.onload = () => { if (list[at] === p) { vImg.src = src; vImg.alt = `${caption(p)}，${p.c}`; vImg.classList.remove('wait', 'gone') } }; im.onerror = () => { if (list[at] === p) { vImg.classList.add('gone'); vGone.hidden = false } }; im.src = src
   $('#vText').textContent = p.c; $('#vMeta').textContent = `${caption(p)}，第 ${at + 1} 張，共 ${list.length} 張`
   const a = $('#vLink'); a.hidden = p.t == null; if (p.t != null) { a.href = watch(DAYS[p.d].yt, p.t); a.textContent = `看這一刻的影片 ${clock(p.t)}` }
   new Image().src = `./photo/l/${list[(at + 1) % list.length].id}.webp`
@@ -159,9 +177,37 @@ addEventListener('popstate', e => { if (viewer.open && !e.state?.photo) viewer.c
 function auto(on) { clearInterval(timer); timer = on ? setInterval(() => show(at + 1), 5000) : 0; const b = $('#vAuto'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '停止播放' : '自動播放' }
 const step = n => { show(at + n); if (timer) auto(true) }
 $('#vPrev').onclick = () => step(-1); $('#vNext').onclick = () => step(1); $('#vClose').onclick = () => viewer.close(); $('#vAuto').onclick = () => auto(!timer); $('#vLink').addEventListener('click', () => auto(false))
-viewer.addEventListener('close', () => { auto(false); if (history.state?.photo) history.back(); if (stage.getBoundingClientRect().bottom > 0) tree?.start() })
+vGone.onclick = () => show(at)
+viewer.addEventListener('close', () => { auto(false); zoom(1); if (history.state?.photo) history.back(); if (stage.getBoundingClientRect().bottom > 0) tree?.start() })
 viewer.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1) })
-{ let x0 = null, y0 = 0; vImg.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY }); vImg.addEventListener('dragstart', e => e.preventDefault()); vImg.style.touchAction = 'pan-y'; viewer.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(e.clientY - y0)) step(dx < 0 ? 1 : -1); x0 = null }) }
+// 放大照片：兩指撥開、點兩下、滑鼠滾輪或按「放大」，放大後單指拖著看；沒放大時左右滑是換張
+const vZoom = $('#vZoom'), Z = { k: 1, x: 0, y: 0 }
+function zoom(k, px = innerWidth / 2, py = viewer.clientHeight / 2, fx = px, fy = py, from = Z) {
+  k = Math.min(4, k); if (k < 1.06) k = 1
+  if (k === 1) { Z.k = 1; Z.x = Z.y = 0 } else {
+    // 手指底下的那一點留在手指底下，照片邊緣不拖進畫面裡
+    let x = px - (fx - from.x) * k / from.k, y = py - (fy - from.y) * k / from.k; const s = getComputedStyle(vImg), L = parseFloat(s.paddingLeft), T = parseFloat(s.paddingTop), w = vImg.offsetWidth - L - parseFloat(s.paddingRight), h = vImg.offsetHeight - T - parseFloat(s.paddingBottom), r = Math.min(w / (vImg.naturalWidth || 1), h / (vImg.naturalHeight || 1)), iw = vImg.naturalWidth * r, ih = vImg.naturalHeight * r
+    const fit = (v, start, size, view) => size * k <= view ? (view - size * k) / 2 - start * k : Math.min(-start * k, Math.max(view - (start + size) * k, v))
+    x = fit(x, L + (w - iw) / 2, iw, viewer.clientWidth); y = fit(y, T + (h - ih) / 2, ih, viewer.clientHeight); Object.assign(Z, { k, x, y }); if (timer) auto(false)
+  }
+  vImg.style.transform = Z.k === 1 ? '' : `translate(${Z.x}px,${Z.y}px) scale(${Z.k})`; viewer.classList.toggle('zoomed', Z.k > 1); vZoom.setAttribute('aria-pressed', String(Z.k > 1)); vZoom.textContent = Z.k > 1 ? '縮小' : '放大'
+}
+const flip = (x, y) => { vImg.classList.add('ease'); zoom(Z.k > 1 ? 1 : 2.4, x, y) }
+vZoom.onclick = () => flip()
+{ const pts = new Map(); let s = null, swipe = null, tap = null
+  // 每次手指數量改變，就從現在的位置重新起算
+  const mark = () => { const [a, b] = pts.values(); s = a && { ...Z, px: b ? (a.x + b.x) / 2 : a.x, py: b ? (a.y + b.y) / 2 : a.y, d: b ? Math.hypot(a.x - b.x, a.y - b.y) : 0, from: { ...Z } } }
+  vImg.addEventListener('dragstart', e => e.preventDefault())
+  vImg.addEventListener('pointerdown', e => { if (e.button) return; vImg.classList.remove('ease'); vImg.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); swipe = pts.size === 1 && Z.k === 1 ? { x: e.clientX, y: e.clientY } : null; if (pts.size > 1) tap = null; mark() })
+  vImg.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p || !s) return; p.x = e.clientX; p.y = e.clientY; const [a, b] = pts.values()
+    if (b) zoom(s.k * Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, s.d), (a.x + b.x) / 2, (a.y + b.y) / 2, s.px, s.py, s.from); else if (Z.k > 1) zoom(Z.k, a.x, a.y, s.px, s.py, s.from) })
+  const lift = e => { if (!pts.delete(e.pointerId)) return; const at0 = s; mark(); if (pts.size || e.type !== 'pointerup') { swipe = null; return }
+    const dx = e.clientX - (swipe?.x ?? e.clientX), dy = e.clientY - (swipe?.y ?? e.clientY); if (swipe && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) { swipe = null; tap = null; step(dx < 0 ? 1 : -1); return } swipe = null
+    if (!at0 || at0.d || Math.hypot(e.clientX - at0.px, e.clientY - at0.py) > 12) { tap = null; return }
+    if (tap && e.timeStamp - tap.t < 320 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 36) { tap = null; flip(e.clientX, e.clientY) } else tap = { t: e.timeStamp, x: e.clientX, y: e.clientY } }
+  vImg.addEventListener('pointerup', lift); vImg.addEventListener('pointercancel', lift)
+  viewer.addEventListener('wheel', e => { e.preventDefault(); vImg.classList.remove('ease'); zoom(Z.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022)), e.clientX, e.clientY) }, { passive: false })
+  addEventListener('resize', () => { if (viewer.open) zoom(1) }) }
 
 // ---------- 第 24 扇門 ----------
 { const door = $('#doorway'), leaf = $('#leaf'), bells = $('#bells'), cheer = $('#cheer'), names = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si', 'Do'], colors = ['#c4202f', '#e0702a', '#e8b21f', '#3d9a4e', '#1b8a86', '#2549ad', '#6a3fa5', '#c4202f']
